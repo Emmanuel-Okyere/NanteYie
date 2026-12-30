@@ -1,0 +1,41 @@
+{
+  "name": "hearse-booking",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hearse and funeral service bookings: the families' website, the staff admin, and what they share",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "postinstall": "node packages/core/scripts/prisma.mjs generate",
+    "dev:web": "npm run dev -w @hearse/web",
+    "dev:admin": "npm run dev -w @hearse/admin",
+    "build": "npm run build:web && npm run build:admin",
+    "build:web": "npm run build -w @hearse/web",
+    "build:admin": "npm run build -w @hearse/admin",
+    "typecheck": "tsc --noEmit -p packages/core && tsc --noEmit -p apps/web && tsc --noEmit -p apps/admin",
+    "test": "tsx --env-file-if-exists=.env.local --conditions=react-server --test packages/core/src/lib/*.test.ts",
+    "db:migrate": "node --env-file-if-exists=.env.local packages/core/scripts/prisma.mjs migrate dev",
+    "db:deploy": "node --env-file-if-exists=.env.local packages/core/scripts/prisma.mjs migrate deploy",
+    "db:seed": "tsx --env-file-if-exists=.env.local --conditions=react-server packages/core/prisma/seed.ts"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^22.10.0",
+    "@types/nodemailer": "^6.4.17",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "prisma": "^6.10.0",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "^4.6.7"
+    }
+  }
+}

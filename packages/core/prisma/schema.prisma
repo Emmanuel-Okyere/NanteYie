@@ -1,0 +1,287 @@
+// Money is whole pesewas (GH₵1 = 100). Dates of service are "YYYY-MM-DD" text, so no timezone can shift them.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+/// One row: the business
+model Settings {
+  id         String  @id @default("site")
+  name       String  @default("Nante Yie Hearse Services")
+  tagline    String  @default("Dignified hearse hire across Ghana")
+  phone      String?
+  whatsapp   String?
+  email      String?
+  address    String?
+  logoKey    String?
+  /// Share of the total paid online to hold a date
+  depositPct Int     @default(30)
+
+  /// Where the hearse is kept. Needed when journeys are counted from there
+  baseName String?
+  baseLat  Float?
+  baseLng  Float?
+  /// Which road distance is charged: ONE_WAY, RETURN or FROM_BASE
+  tripMode String  @default("ONE_WAY")
+  minKm    Int     @default(15)
+  /// Distances are rounded to the nearest this many km
+  roundKm  Int     @default(1)
+
+  maxDays       Int @default(7)
+  minNoticeDays Int @default(0)
+  maxAheadDays  Int @default(365)
+  /// How long an unpaid booking keeps its date
+  holdMinutes   Int @default(45)
+  holdHours     Int @default(48)
+
+  /// The site's own words, questions and hidden sections. Anything left out uses lib/wording.ts
+  content Json @default("{}")
+}
+
+/// Places families can pick quickly. TOWN also shows as a dot on the drawn map
+model Place {
+  id   String @id @default(cuid())
+  name String @unique
+  lat  Float
+  lng  Float
+  /// TOWN or POPULAR
+  kind String @default("TOWN")
+}
+
+/// Road distances already looked up, so a price never changes between seeing it and booking it
+model Route {
+  key       String   @id
+  km        Float
+  path      Json
+  createdAt DateTime @default(now())
+}
+
+/// Everyone who signs in: families, staff and owners
+model User {
+  id           String         @id @default(cuid())
+  name         String
+  /// E.164, +233…
+  phone        String         @unique
+  email        String?        @unique
+  passwordHash String
+  /// CUSTOMER, STAFF, OWNER (owners also manage settings and staff)
+  role         String         @default("CUSTOMER")
+  isActive     Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  tokens       RefreshToken[]
+  bookings     Booking[]
+  payments     Payment[]
+}
+
+/// One sign-in is a family of tokens: each refresh replaces the last, and reusing an old one ends the whole family
+model RefreshToken {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId     String
+  /// Which app it was made for: web or admin
+  app          String    @default("web")
+  /// SHA-256, so a leaked table can't be used to sign in
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  revokeReason String?
+  replacedById String?
+  userAgent    String?
+  ip           String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+/// One row per real vehicle
+model Hearse {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  name        String
+  /// Saloon, SUV, Van, Limousine, Coach
+  type        String
+  description String
+  features    String[]
+  color       String        @default("#1d1c21")
+  mourners    Int           @default(2)
+  dayRate     Int
+  includedKm  Int
+  perKm       Int
+  published   Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  images      HearseImage[]
+  days        HearseDay[]
+  bookings    Booking[]
+}
+
+model HearseImage {
+  id       String @id @default(cuid())
+  hearseId String
+  hearse   Hearse @relation(fields: [hearseId], references: [id], onDelete: Cascade)
+  key      String
+  sort     Int    @default(0)
+}
+
+/// A day a hearse is taken. The unique pair is what makes double booking impossible.
+model HearseDay {
+  id        String   @id @default(cuid())
+  hearseId  String
+  hearse    Hearse   @relation(fields: [hearseId], references: [id], onDelete: Cascade)
+  date      String
+  /// Empty when staff blocked the day (repairs, private use)
+  bookingId String?
+  booking   Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  reason    String?
+
+  @@unique([hearseId, date])
+}
+
+/// Anything else that can be booked: pallbearers, transport, caskets, canopies… later, full funeral arrangements
+model Service {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  category    String
+  description String
+  price       Int
+  /// What one unit is: "team", "bus per day", "chair"
+  unit        String
+  maxQty      Int      @default(1)
+  imageKey    String?
+  published   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model Booking {
+  id            String        @id @default(cuid())
+  /// What people read out on the phone
+  ref           String        @unique
+  userId        String
+  user          User          @relation(fields: [userId], references: [id])
+  /// PENDING_PAYMENT, REQUESTED, CONFIRMED, COMPLETED, CANCELLED, EXPIRED
+  status        String
+  /// Something staff must sort out, in words
+  attention     String?
+  /// An unpaid booking lets go of its date after this
+  holdUntil     DateTime?
+  hearseId      String?
+  hearse        Hearse?       @relation(fields: [hearseId], references: [id])
+  date          String
+  days          Int           @default(1)
+  time          String
+  pickupTown    String
+  pickupDetail  String
+  destTown      String
+  destDetail    String
+  km            Int           @default(0)
+  /// True when the map service was down and the distance is a straight-line estimate
+  kmEstimated   Boolean       @default(false)
+  pickupLat     Float?
+  pickupLng     Float?
+  destLat       Float?
+  destLng       Float?
+  deceasedName  String
+  contactName   String
+  phone         String
+  email         String?
+  notes         String?
+  total         Int
+  deposit       Int
+  driverName    String?
+  driverPhone   String?
+  staffNotes    String?
+  createdAt     DateTime      @default(now())
+  items         BookingItem[]
+  payments      Payment[]
+  documents     Document[]
+  hearseDays    HearseDay[]
+
+  @@index([status, date])
+}
+
+/// Prices as they were when booked, so later price changes never alter a booking
+model BookingItem {
+  id        String  @id @default(cuid())
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  label     String
+  qty       Int     @default(1)
+  unitPrice Int
+  amount    Int
+  sort      Int     @default(0)
+}
+
+model Payment {
+  id         String    @id @default(cuid())
+  bookingId  String
+  booking    Booking   @relation(fields: [bookingId], references: [id])
+  reference  String    @unique
+  /// PAYSTACK, CASH, MOMO, BANK
+  method     String
+  /// PENDING, SUCCESS
+  status     String    @default("PENDING")
+  amount     Int
+  note       String?
+  staffId    String?
+  staff      User?     @relation(fields: [staffId], references: [id])
+  createdAt  DateTime  @default(now())
+  paidAt     DateTime?
+}
+
+/// Burial permit and similar, sent by the family. Private.
+model Document {
+  id        String   @id @default(cuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  name      String
+  key       String   @unique
+  createdAt DateTime @default(now())
+}
+
+model Enquiry {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String
+  email     String?
+  message   String
+  handled   Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+/// Every email and SMS, sent or not
+model Message {
+  id        String   @id @default(cuid())
+  channel   String
+  to        String
+  subject   String?
+  body      String
+  /// SENT, FAILED, NOT_SET_UP
+  status    String
+  error     String?
+  createdAt DateTime @default(now())
+}
+
+/// Files kept in the database when no outside storage is connected
+model StoredFile {
+  key         String   @id
+  contentType String
+  size        Int
+  data        Bytes
+  createdAt   DateTime @default(now())
+}
+
+model RateHit {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}

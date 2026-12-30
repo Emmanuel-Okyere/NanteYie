@@ -1,0 +1,28 @@
+# installed packages and builds
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# settings and secrets: only the empty example is shared
+.env
+.env.*
+!.env.example
+*.pem
+
+# Vercel's local link
+.vercel/
+
+# files stored on this computer
+/storage/
+
+# logs, editors and system files
+*.log
+.DS_Store
+.claude
+.idea/
+.vscode/
+.claude/settings.local.json
