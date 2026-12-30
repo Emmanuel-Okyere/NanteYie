@@ -117,6 +117,17 @@ h1, h2, h3 { text-wrap: balance; }
     .stamp { animation: stamp linear both; animation-timeline: view(); animation-range: entry 20% cover 30%; }
     .roadline { transform-origin: top; animation: grow linear both; animation-timeline: view(); animation-range: cover 22% cover 62%; }
   }
+  /* the same movements for browsers without scroll timelines: held still here, moved by components/ScrollMotion on the website */
+  [data-scroll="js"] {
+    & .rise { animation: rise 1s linear both paused; }
+    & .traveller { animation: cross 1s linear both paused; }
+    & .walkers { animation: walk 1s linear both paused; }
+    & .leg { animation: leg calc(1s / 18) ease-in-out 18 alternate both paused; }
+    & .step { animation: step calc(1s / 36) ease-in-out 36 alternate both paused; }
+    & .leg.back, & .step.other { animation-direction: alternate-reverse; }
+    & .stamp { animation: stamp 1s linear both paused; }
+    & .roadline { transform-origin: top; animation: grow 1s linear both paused; }
+  }
 }
 @keyframes drive { from { transform: translateX(-115%); } }
 @keyframes spin { from { transform: rotate(-1080deg); } }
