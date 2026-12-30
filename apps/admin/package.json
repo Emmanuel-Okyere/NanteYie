@@ -11,10 +11,16 @@
   "dependencies": {
     "@hearse/core": "*",
     "@prisma/client": "^6.10.0",
-    "zod": "^4.6.7",
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
     "lucide-react": "^0.468.0",
     "next": "^16.5.3",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.7.2",
+    "zod": "^4.6.7"
   }
 }
